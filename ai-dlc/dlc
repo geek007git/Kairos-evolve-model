@@ -1,0 +1,8 @@
+#!/bin/sh
+# Runs the helper with whichever Python is installed. Usage: ./ai-dlc/dlc <command> ...
+d=$(dirname "$0")
+for p in python3 python py; do
+  if command -v "$p" >/dev/null 2>&1; then exec "$p" "$d/tools/dlc.py" "$@"; fi
+done
+echo "Python 3.9+ was not found. Install it from python.org." >&2
+exit 127

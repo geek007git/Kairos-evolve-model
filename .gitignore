@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.egg-info/
+.kairos/
+artifacts/
+*.pyc
+
+
+# Exported evaluation reports (contain submission contents)
+eval_*.html
+ai-dlc/tests/.tmp/
