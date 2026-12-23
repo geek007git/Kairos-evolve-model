@@ -346,3 +346,67 @@ def test_setup_pointer_command_is_quoted_when_path_has_spaces(project, monkeypat
     assert mod.main(["--dir", str(project), "setup"]) == 0
     text = (project / "AGENTS.md").read_text(encoding="utf-8")
     assert 'python "my tools/ai-dlc/tools/dlc.py" run' in text and 'python "my tools/ai-dlc/tools/dlc.py" log' in text
+
+
+def test_agent_cannot_record_understanding_as_itself(project, capsys):
+    run(project, "init")
+    assert run(project, "log", "understanding", "Q: what breaks first? A: the database") == 2
+    assert "come from the human" in capsys.readouterr().err
+    assert dlc.read_log(project) == []
+    assert run(project, "log", "understanding", "Q: what breaks first? A: the database", "--by", "human") == 0
+
+
+def test_agent_written_brief_is_visible_everywhere(project, capsys):
+    run(project, "init")
+    brief = project / ".dlc" / "brief.md"
+    brief.write_text("# Project brief\n1. User: lab assistant\n" + "x" * 5000 + "\n2. Problem: lost items (agent-written)\n", encoding="utf-8")
+    assert run(project, "check") == 1 and "agent-written" in capsys.readouterr().out
+    run(project, "report")
+    assert "written by the coding agent" in (project / ".dlc" / "REPORT.md").read_text(encoding="utf-8")
+    b = _bundle(project)
+    assert b["brief"]["agent_written"] is True and _checks(b)["brief_is_team_authored"]["status"] == "flag"
+    brief.write_text("# Project brief\n1. User: lab assistant\n", encoding="utf-8")
+    assert run(project, "check") == 0
+    b = _bundle(project)
+    assert b["brief"]["agent_written"] is False and _checks(b)["brief_is_team_authored"]["status"] == "ok"
+
+
+def test_only_human_attributed_understanding_counts(project):
+    run(project, "init")
+    dlc.append_event(project, {"type": "understanding", "text": "x", "by": "agent", "source": "agent_reported"})
+    assert _checks(_bundle(project))["understanding_recorded"]["status"] == "flag"
+
+
+def test_answer_yourself_rule_reaches_the_agent(project):
+    run(project, "setup")
+    assert "answer yourself" in (project / "AGENTS.md").read_text(encoding="utf-8")
+    kit = TOOL.parents[1]
+    assert "The stop rule" in (kit / "DLC.md").read_text(encoding="utf-8")
+    assert "default I can accept" not in (kit / "PROMPTS.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("text,expected", [
+    (r"C:\Users\Asha Rao K\proj\a.py:3 failed", r"~\proj\a.py:3 failed"),
+    (r"c:\\Users\\asha\\proj", r"~\\proj"),
+    ("C:/Users/asha/proj and D:/work/x", "~/proj and D:/work/x"),
+    (r"home is C:\Users\asha now", "home is ~ now"),
+    ("/c/Users/asha/proj", "~/proj"),
+    ("File '/home/asha/p/x.py', /Users/asha/p", "File '~/p/x.py', ~/p"),
+    ("https://example.com/home/page GET /users/5", "https://example.com/home/page GET /users/5"),
+])
+def test_home_paths_are_replaced(text, expected):
+    assert dlc.redact(text) == expected
+
+
+def test_records_do_not_contain_the_account_name(project):
+    run(project, "init")
+    shown = r"C:\Users\Asha Rao K\proj\x.py"
+    run(project, "log", "note", f"opened {shown}")
+    run(project, "run", "--", sys.executable, "-c", f"print(r'ERROR in {shown}'); raise SystemExit(1)")
+    run(project, "scan")
+    run(project, "report")
+    run(project, "bundle")
+    for name in ("log.jsonl", "facts.json", "REPORT.md", "bundle.json"):
+        assert "Asha" not in (project / ".dlc" / name).read_text(encoding="utf-8"), name
+    facts = json.loads((project / ".dlc" / "facts.json").read_text(encoding="utf-8"))
+    assert facts["root"] == project.name

@@ -31,7 +31,8 @@ appends, never rewrites your content, and is safe to run again. It also creates 
 
 - **Write the brief yourself** (`.dlc/brief.md`: user, problem, core workflow, how you'll measure it,
   limits, what you won't build). Your agent will ask. A vague brief gives a vague product.
-- **Answer the understanding questions yourself.** Your agent never answers for you.
+- **Answer the understanding questions yourself.** Your agent never answers for you. Telling it "answer
+  yourself" does not work: it will stop and ask again. One rough sentence in any language is enough.
 - **Let the agent run tests through the helper** so results are real, not typed.
 - Read `.dlc/REPORT.md` before you demo or submit.
 
@@ -42,7 +43,7 @@ evaluating model, made with `dlc bundle`) and, after an inspection, `.dlc/DOSSIE
 
 ## Good to know
 
-- **Commit `.dlc/`.** It is your record. It contains no secrets (they are redacted and `.env` is never read),
+- **Commit `.dlc/`.** It is your record. Secrets and home-folder paths (your PC username) are redacted by pattern and `.env` is never read,
   but do not paste private data into brief or log text.
 - Nothing is sent anywhere. No network, no accounts, no dependencies beyond Python 3.9+.
 - The helper runs **only the commands you give it**, on your machine, with a timeout. It never edits your code.

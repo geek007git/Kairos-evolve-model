@@ -8,8 +8,9 @@ In the prompts, `dlc` means the launcher (`ai-dlc\dlc.cmd` on Windows, `./ai-dlc
 
 ```
 Read ai-dlc/DLC.md and follow it. Run `dlc init` (the ai-dlc launcher), then ask me at most five
-questions (each with a default I can accept) so I can fill .dlc/brief.md in my own words. Write no code
-until the brief is filled. Run tests only through `dlc run`, log decisions/failures/cuts as they happen,
+questions, one at a time, so I can fill .dlc/brief.md in my own words. Do not suggest answers. Write no code
+until I have answered. If I say "answer yourself", "you decide" or "skip" to these questions, do not answer
+them and do not start: follow the stop rule in DLC.md and ask me again. Run tests only through `dlc run`, log decisions/failures/cuts as they happen,
 and keep the whole process under about 5% of the time. Never invent results. I answer the
 understanding questions myself.
 ```
@@ -27,7 +28,7 @@ trust the README without running it, never print secrets, and label everything y
 
 ```
 Read ai-dlc/DLC.md. We are partway through. Run `dlc init` and `dlc scan`, ask me the brief questions
-about what we are really building now, run the tests through `dlc run`, log the key decisions and cuts
+about what we are really building now (I answer, not you: follow the stop rule in DLC.md), run the tests through `dlc run`, log the key decisions and cuts
 we already made (say they are reconstructed), then continue from the right phase.
 ```
 
@@ -35,7 +36,7 @@ we already made (say they are reconstructed), then continue from the right phase
 
 ```
 Do Phase 5 of ai-dlc/DLC.md: fresh-clone run, `dlc scan`, `dlc check`, `dlc report`. Ask me the three
-understanding questions. Then tell me plainly what is verified, what is only claimed, the weakest parts,
+understanding questions; never answer them for me, even if I tell you to. Then tell me plainly what is verified, what is only claimed, the weakest parts,
 and what to fix next.
 ```
 

@@ -1,5 +1,28 @@
 # Session log (newest first)
 
+## 2026-12-23 (username in records) — Claude Code (claude-opus-5-6)
+- Task: user approved fixing the account-name leak and pushing.
+- Changed `ai-dlc/tools/dlc.py`: `facts.json` stores only the folder name; `redact` replaces Windows, macOS, Linux and Git Bash home paths with `~` in logged text, commands and output. START_HERE wording updated; +8 test cases. Kit zip rebuilt.
+- Tests: ai-dlc 40 passed, 1 skipped; root 75 passed (3 + 72); policy checker 6 passed. Real run from the rebuilt zip left no account name in `.dlc/`.
+- Limits: pattern-based; a name typed in plain text or in a project folder name is not removed. Records made earlier are unchanged.
+
+## 2026-12-23 ("answer yourself" loophole) — Claude Code (claude-opus-5-6)
+- Task: user found that telling the agent "answer yourself" made it fill the brief and start building.
+- Changed `ai-dlc/`: stop rule in DLC.md, setup pointer and prompts A/C/D (prompt A no longer offers defaults to accept); `log understanding` refuses non-human entries; `(agent-written)` brief lines are flagged by check/report/bundle; KB updated; +4 tests. Kit zip in `artifacts/ai-dlc-kit/` rebuilt.
+- Tests: ai-dlc 32 passed, 1 skipped; root 75 passed (3 + 72); policy checker 6 passed. Rebuilt zip tried on Windows.
+- Not verified: no real agent has been tried against the stop rule. An agent can still ignore it or omit the mark. Projects already set up keep the old pointer text.
+
+## 2026-12-23 (reviewed a Codex Prompt C run) — Claude Code (claude-opus-5-6)
+- Task: user asked to check a downloaded copy of this repo on which someone ran AI-DLC Prompt C with Codex. Read-only; nothing in it was executed.
+- Result: app code, tests and policy identical to `c89e31e`; only `.dlc/`, agent pointers, one review doc and memory notes added. Bundle events match the log. Flags: 467-second span, inferred brief, no understanding answers, known test-fixture secret matches. Two separate full-suite runs report the same 7.71s and output hash (indicator only; not reproduced).
+- Kit issue found, not fixed: `dlc scan` writes the absolute project path to `facts.json`, which can expose a Windows user name.
+
+## 2026-12-23 (clean participant kit) — Claude Code (claude-opus-5-6)
+- Task: user asked for a clean copy of `ai-dlc` to hand to teams.
+- Made `artifacts/ai-dlc-kit/ai-dlc/` and `ai-dlc.zip` (gitignored, 9 files): no `EVALUATOR_KB.md`, no `tests/`, and their two README rows removed. Source `ai-dlc/` unchanged; rebuild the kit if it changes.
+- Checked on Windows from the extracted zip, in a path with a space: setup (cmd and sh, repeat run safe), run, report, bundle worked; check correctly reported the unfilled brief.
+- Not verified: macOS/native Linux, a real team. Test suites not re-run (no code change).
+
 ## 2026-12-23 (first commit) — Claude Code (claude-opus-5-6)
 - Task: user asked to push the project to `geek007git/Kairos-evolve-model` (empty, not publicly visible when checked).
 - Changed: `git init` on `main`; `.gitignore` now excludes `eval_*.html` (exported report with submission contents, kept on local disk only) and `ai-dlc/tests/.tmp/`; STATUS updated.

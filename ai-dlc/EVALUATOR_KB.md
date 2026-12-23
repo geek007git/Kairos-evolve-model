@@ -59,6 +59,9 @@ Produced by `python ai-dlc/tools/dlc.py bundle`. Size-capped (~48 KB, latest 300
 - **Inferred brief.** If `brief.inferred` is true, the brief is someone's reading of the project, not the
   team's statement of intent. Do not use it as evidence of what the team meant or measured. Its constraints
   may still be useful context. The `brief_is_team_authored` check flags this.
+- **Agent-written brief.** If `brief.agent_written` is true, at least one brief line is marked as written by the
+  coding agent. Treat marked lines like an inferred brief. No mark does not prove a human wrote it: ask the
+  team to explain the user, problem and success check live.
 - **`counts` and `verification` versus `events`.** They are computed from `events` when the bundle is
   generated. If they disagree with `events`, the bundle was edited after generation: treat `events` as the
   authority, report the mismatch as an indicator, and lower confidence.
@@ -97,7 +100,7 @@ tool run anywhere in the log is only a claim.
 | `self_reported_has_no_exit_code` | A typed entry claims an exit code the tool never produced | Possible attempt to look verified. Ask |
 | `test_events_have_results` / `event_types_known` | Malformed entries | Manual editing or a different tool version |
 | `activity_spread_over_time` | 5+ events within 10 minutes (`not_applicable` below 5 events) | Reconstructed afterwards, a retrofit, or an inspection session. Not wrong by itself, but the records then do not show activity during a build |
-| `brief_is_team_authored` | The brief says it was inferred by someone other than the team | An inspector had no access to the team. See §2a |
+| `brief_is_team_authored` | The brief is marked inferred or `(agent-written)` | An inspector had no access to the team, or the team told its agent to answer. See §2a |
 | `passes_are_backed_by_runs` | Typed passes with no tool run at all | Team did not use `dlc run` |
 | `brief_filled` | Brief missing or has `<fill>` | Skipped the brief step |
 | `understanding_recorded` | No human understanding answers | Declined or skipped; do not penalise on this alone |

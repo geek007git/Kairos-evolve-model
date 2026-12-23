@@ -78,7 +78,14 @@ def dlc_dir(project: Path) -> Path:
     return project / ".dlc"
 
 
+# Home folders contain the person's account name (which may have spaces on Windows), so store "~" instead.
+HOME_PATH = re.compile(
+    r"""(?:\b[A-Za-z]:[\\/]+[Uu]sers[\\/]+|(?<![\w.])/[a-z]/Users/)(?:[^\\/:*?"'<>|\r\n]+(?=[\\/])|[^\s\\/"'<>|]+)"""
+    r"""|(?<![\w.])/(?:home|Users)/[^\s/"'<>|:]+""")
+
+
 def redact(text: str) -> str:
+    text = HOME_PATH.sub("~", text)
     for name, pat in SECRET_PATTERNS:
         text = pat.sub(f"[redacted:{name}]", text)
     return text
@@ -135,6 +142,10 @@ def cmd_log(args) -> int:
         return 2
     if args.type == "test" and not args.result:
         print("A test event needs --result (pass|fail|partial|not_run).", file=sys.stderr)
+        return 2
+    if args.type == "understanding" and args.by != "human":
+        print("Understanding answers come from the human. Ask them, then record their own words with --by human. "
+              "If they decline or say 'answer yourself', record nothing.", file=sys.stderr)
         return 2
     event = {"type": args.type, "text": redact(text), "by": args.by, "source": "agent_reported"}
     if args.result:
@@ -288,7 +299,7 @@ def scan_project(root: Path) -> dict:
         run_hints.append({"readme": rd, "has_run_section": bool(re.search(r"(?im)^#+\s*(run|running|usage|use it|how to run|getting started|get started|setup|set up|install|installation|quick ?start|start|launch|build and run)", text)),
                           "has_code_block": "```" in text})
     return {
-        "scanned_at": now(), "root": str(root), "executed_anything": False,
+        "scanned_at": now(), "root": root.name, "executed_anything": False,
         "files_seen": min(total, MAX_FILES), "truncated": truncated,
         "languages": dict(langs.most_common(8)), "manifests": manifests, "package_scripts": scripts,
         "test_files": {"count": len(tests), "examples": tests[:8]},
@@ -314,6 +325,9 @@ def cmd_scan(args) -> int:
             print(f"  {item['path']}:{item['line']} ({item['kind']})")
     print("Wrote .dlc/facts.json. Nothing was executed.")
     return 0
+
+
+AGENT_WRITTEN = re.compile(r"\(\s*agent[- ]written\b", re.I)
 
 
 def brief_state(project: Path) -> tuple[bool, str]:
@@ -346,6 +360,9 @@ def cmd_check(args) -> int:
     ok, state = brief_state(project)
     if not ok:
         problems.append(f"brief: {state}")
+    brief = dlc_dir(project) / "brief.md"
+    if brief.exists() and AGENT_WRITTEN.search(brief.read_text(encoding="utf-8", errors="replace")):
+        problems.append("brief: has lines marked (agent-written); the human must answer these in their own words")
     for p in problems:
         print("PROBLEM", p)
     print("OK" if not problems else f"{len(problems)} problem(s)")
@@ -366,6 +383,8 @@ def cmd_report(args) -> int:
         lines += [re.sub(r"^# .*\n+", "", text).strip(), ""]
         if "<fill>" in text:
             lines += ["> The brief still has unfilled fields.", ""]
+        if AGENT_WRITTEN.search(text):
+            lines += ["> **Some brief lines were written by the coding agent, not the human.**", ""]
     else:
         lines += ["No brief recorded.", ""]
     runs = [e for e in events if e.get("source") == "tool_run"]
@@ -444,7 +463,8 @@ BUNDLE_MAX_BYTES = 49152
 BUNDLE_MAX_EVENTS = 300
 
 
-def consistency_checks(events: list[dict], facts: dict | None, brief_filled: bool, brief_inferred: bool = False) -> list[dict]:
+def consistency_checks(events: list[dict], facts: dict | None, brief_filled: bool, brief_inferred: bool = False,
+                       agent_written: bool = False) -> list[dict]:
     """Deterministic indicators about the records themselves. They are not verdicts about people."""
     checks = []
 
@@ -485,10 +505,13 @@ def consistency_checks(events: list[dict], facts: dict | None, brief_filled: boo
     add("passes_are_backed_by_runs", not (reported_pass and not runs),
         f"{reported_pass} self-reported pass(es) and {len(runs)} tool run(s)")
     inferred = brief_inferred
-    add("brief_is_team_authored", not inferred, "brief says it was inferred by someone other than the team" if inferred else "brief does not say it was inferred (authorship is still self-reported)")
+    if agent_written:
+        add("brief_is_team_authored", False, "brief has lines marked (agent-written): the coding agent answered, not the human")
+    else:
+        add("brief_is_team_authored", not inferred, "brief says it was inferred by someone other than the team" if inferred else "brief does not say it was inferred (authorship is still self-reported)")
     add("brief_filled", brief_filled, "brief has no <fill> placeholders" if brief_filled else "brief is missing or still has <fill> placeholders")
-    human = [e for e in events if e.get("type") == "understanding"]
-    add("understanding_recorded", bool(human), f"{len(human)} understanding entr(ies)")
+    human = [e for e in events if e.get("type") == "understanding" and e.get("by") == "human"]
+    add("understanding_recorded", bool(human), f"{len(human)} human-attributed understanding entr(ies)")
     if facts is None:
         add("scan_present", False, "no folder scan (facts.json) exists")
     else:
@@ -510,6 +533,7 @@ def build_bundle(project: Path, origin: str = "unspecified") -> dict:
     brief_text = brief_path.read_text(encoding="utf-8", errors="replace")[:4000] if brief_path.exists() else ""
     filled = bool(brief_text) and "<fill>" not in brief_text
     inferred = "inferred" in brief_text[:300].lower()
+    agent_written = bool(AGENT_WRITTEN.search(brief_path.read_text(encoding="utf-8", errors="replace"))) if brief_path.exists() else False
     runs = [e for e in events if e.get("source") == "tool_run"]
     slim = []
     for e in events:
@@ -529,12 +553,12 @@ def build_bundle(project: Path, origin: str = "unspecified") -> dict:
                       "'inspector' (someone else's agent inspecting a copy) or 'unspecified' (unknown; assume unverified). "
                       "source=tool_run means the helper ran a command on the machine where it was run and recorded the real exit code; "
                       "it is not independently verified or witnessed. source=agent_reported is an unverified statement.",
-        "brief": {"filled": filled, "inferred": inferred, "text": brief_text},
+        "brief": {"filled": filled, "inferred": inferred, "agent_written": agent_written, "text": brief_text},
         "counts": dict(Counter(e.get("type", "?") for e in events)),
         "verification": {"tool_runs": len(runs), "tool_run_passed": sum(1 for r in runs if r.get("result") == "pass"),
                          "tool_run_failed": sum(1 for r in runs if r.get("result") != "pass"),
                          "self_reported_tests": sum(1 for e in events if e.get("type") == "test" and e.get("source") == "agent_reported")},
-        "consistency_checks": consistency_checks(events, facts, filled, inferred),
+        "consistency_checks": consistency_checks(events, facts, filled, inferred, agent_written),
         "facts": None if facts is None else {k: facts.get(k) for k in (
             "scanned_at", "files_seen", "truncated", "languages", "manifests", "package_scripts", "test_files",
             "readme", "env_files_present", "secret_findings", "limits")},
@@ -569,6 +593,8 @@ POINTER = (
     "Follow `{rel}/DLC.md` for all work in this repository (existing project: `{rel}/INSPECT.md`).\n"
     "Record real test runs with `{py} {script} run -- <command>` and decisions, failures and cuts with\n"
     "`{py} {script} log <type> \"text\"`. Never invent results. The human writes the brief and answers understanding questions.\n"
+    "If the human says \"answer yourself\", \"you decide\" or \"skip\" to those questions, do not answer and do not start coding:\n"
+    "follow the stop rule in `{rel}/DLC.md` and ask again.\n"
 )
 AGENT_FILES = ["AGENTS.md", "CLAUDE.md", ".cursorrules", ".windsurfrules", ".github/copilot-instructions.md",
                "GEMINI.md", "CONVENTIONS.md"]
