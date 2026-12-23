@@ -1,5 +1,33 @@
 # Session log (newest first)
 
+## 2026-12-23 (PROBLEM.md) — Claude Code (claude-opus-5-6)
+- Task: user wants teams to write their own problem statement in a normal markdown file that the agent reads with the rules.
+- Changed `ai-dlc/`: the statement now lives in `PROBLEM.md` in the project root (setup and the kit create it, never overwrite it). The first `next` records its hash; `EVALUATION.md` warns if it changed later. Docs and prompts updated. This replaces the uncommitted `.dlc/problem.md`.
+- Tests: ai-dlc 92 passed, 1 skipped; root 75 passed (3 + 72); policy checker 6 passed. Kit rebuilt and first steps tried on Windows.
+- Not verified: no real coding agent has used it. Not committed or pushed.
+
+## 2026-12-23 (one evaluation file) — Claude Code (claude-opus-5-6)
+- Task: user no longer wants the human to answer questions. The coding agent must understand the project and write one honest file that the user's own model evaluates.
+- Changed `ai-dlc/`: human gates removed from `next`; new `dlc evaluation` checks the agent's `.dlc/assessment.json` and writes `EVALUATION.md` (statement, status per requirement with copied code, tests and runs, warnings, weaknesses, unverified items); `--verify` detects later changes. "works" needs app code, test code and a passing run of the current code. Runs now store a source fingerprint; the kit folder is excluded from scans; setup refreshes old pointers. Failure limits: 3 change approach, 5 cut the feature, 8 ask. KB section 2b added. Tests for the old human gate were replaced because the rule changed.
+- Tests: ai-dlc 90 passed, 1 skipped; root 75 passed (3 + 72); policy checker 6 passed. Rebuilt kit walked end to end by script on Windows; a false "works" was refused. Also rendered for a copy of a real trial app without running it.
+- Not verified: no real coding agent or evaluating model has used this flow. The tool cannot judge test quality or prove records were not altered. Not committed or pushed.
+
+## 2026-12-23 (reviewed a third trial, a working build) — Claude Code (claude-opus-5-6)
+- Task: user gave a local lab-lending trial folder. Read-only; nothing in it was executed.
+- Result: real app (Python stdlib + SQLite) covering all five features and rules in code, with 14 tests recorded as passing by its own tool run. The brief was written by the agent after "answer yourself" and marked `(inferred)`; no understanding answers; browser UI not verified by its author.
+- Kit gap found, not fixed: `dlc next` blocks `(agent-written)` answers but lets `(inferred)` ones through.
+
+## 2026-12-23 (reviewed a second trial folder) — Claude Code (claude-opus-5-6)
+- Task: user asked to check a downloaded lab-lending trial. Read-only; nothing in it was executed.
+- Result: no application code. Only a filled brief, an empty log, and a report and bundle made from them. It used the first kit version (`dlc.py` and prompts identical to `c89e31e`), so it does not test the later fixes.
+- Gap noted, not fixed: an empty log leaves most bundle checks `ok`; nothing flags "no events recorded".
+
+## 2026-12-23 (automatic pipeline) — Claude Code (claude-opus-5-6)
+- Task: user wants ai-dlc to run automatically in any coding agent once the folder is added and a problem statement is pasted, without loopholes or endless loops.
+- Changed `ai-dlc/`: new `dlc next` (one step at a time, says when to wait, stops at DONE); brush-off answers rejected; change approach after 3 failed runs in a row, ask the human after 5; loop guard when nothing changed; `setup --all-agents`; `tools/make_kit.py` builds a ready-to-unzip kit with instruction files for 7 agent formats. Human questions are now four, asked in one message; workflow, constraints and out-of-scope may come from the problem statement. Docs and prompts updated.
+- Tests: ai-dlc 66 passed, 1 skipped; root 75 passed (3 + 72); policy checker 6 passed. Kit unzipped and `next` run on Windows (cmd and sh).
+- Not verified: no real agent has run the new flow; macOS/native Linux. The agent can still ignore instructions or attribute its own words to the human. Milestones are self-reported. Projects set up earlier keep the old pointer text.
+
 ## 2026-12-23 (username in records) — Claude Code (claude-opus-5-6)
 - Task: user approved fixing the account-name leak and pushing.
 - Changed `ai-dlc/tools/dlc.py`: `facts.json` stores only the folder name; `redact` replaces Windows, macOS, Linux and Git Bash home paths with `~` in logged text, commands and output. START_HERE wording updated; +8 test cases. Kit zip rebuilt.

@@ -1,5 +1,8 @@
 # Prompts (paste one into your coding agent)
 
+**You normally need no prompt.** With the kit in your project, write your problem statement in `PROBLEM.md` and tell the
+agent "build this". Use these only if your agent ignores its instruction files, or for a special case.
+
 Put this folder in your project root as `ai-dlc/` and run `setup` (see `START_HERE.md`). That adds the pointer to
 your agent's instruction files for you. If your agent does not read any instruction file, the prompts below are enough.
 In the prompts, `dlc` means the launcher (`ai-dlc\dlc.cmd` on Windows, `./ai-dlc/dlc` elsewhere).
@@ -7,12 +10,10 @@ In the prompts, `dlc` means the launcher (`ai-dlc\dlc.cmd` on Windows, `./ai-dlc
 ## A. New project
 
 ```
-Read ai-dlc/DLC.md and follow it. Run `dlc init` (the ai-dlc launcher), then ask me at most five
-questions, one at a time, so I can fill .dlc/brief.md in my own words. Do not suggest answers. Write no code
-until I have answered. If I say "answer yourself", "you decide" or "skip" to these questions, do not answer
-them and do not start: follow the stop rule in DLC.md and ask me again. Run tests only through `dlc run`, log decisions/failures/cuts as they happen,
-and keep the whole process under about 5% of the time. Never invent results. I answer the
-understanding questions myself.
+Read ai-dlc/DLC.md and follow it. My problem statement is in PROBLEM.md. Run `dlc next` (the
+ai-dlc launcher), do the one step it prints, and run it again after each step until it says DONE. Fill the brief yourself
+and do not wait for me. Run tests only through `dlc run`, log failures and cuts as they happen, and never invent results.
+Finish with an honest EVALUATION.md.
 ```
 
 ## B. Existing project (inspect and hand me the info)
@@ -27,17 +28,18 @@ trust the README without running it, never print secrets, and label everything y
 ## C. Mid-project catch-up (started building without it)
 
 ```
-Read ai-dlc/DLC.md. We are partway through. Run `dlc init` and `dlc scan`, ask me the brief questions
-about what we are really building now (I answer, not you: follow the stop rule in DLC.md), run the tests through `dlc run`, log the key decisions and cuts
-we already made (say they are reconstructed), then continue from the right phase.
+Read ai-dlc/DLC.md. The app is already built or partly built. My problem statement is in
+PROBLEM.md. Run `dlc next` and do each step it prints until it says DONE. Study the existing code yourself; do
+not ask me about it. Keep what works. Run the tests through `dlc run`. Log earlier decisions as reconstructed. Finish with
+an honest EVALUATION.md that also reports what is missing or broken.
 ```
 
 ## D. Close and report
 
 ```
-Do Phase 5 of ai-dlc/DLC.md: fresh-clone run, `dlc scan`, `dlc check`, `dlc report`. Ask me the three
-understanding questions; never answer them for me, even if I tell you to. Then tell me plainly what is verified, what is only claimed, the weakest parts,
-and what to fix next.
+Do Phase 5 of ai-dlc/DLC.md. Re-read the problem statement and the code, run all tests through `dlc run`, and write
+EVALUATION.md with `dlc evaluation`. Check every requirement and rule separately. Lower any claim you cannot prove.
+Do not change the app. Then tell me the weakest parts.
 ```
 
 ## E. Running late

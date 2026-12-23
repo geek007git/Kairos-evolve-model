@@ -3,43 +3,36 @@
 You build with a coding agent. This makes the build faster, safer and honestly recorded, for about 5% of
 your time. It works with any language and any coding agent (Claude, Codex, Cursor, Copilot, Gemini, …).
 
-## 1. Install (once per project, 30 seconds)
+## 1. Add it to your project
 
-Copy this folder into your project root so it is `your-project/ai-dlc/`. Then run **one** of:
+**New project:** unzip `ai-dlc.zip` into your empty project folder. That is all: the instruction files for your agent
+are already inside. Do not copy only part of it, and make sure hidden files come along.
 
-| Your system | Command |
-|---|---|
-| Windows | `ai-dlc\dlc.cmd setup` |
-| macOS / Linux | `./ai-dlc/dlc setup` |
-| Any (if the above fail) | `python ai-dlc/tools/dlc.py setup` (try `python3` or `py` if `python` is not found) |
+**Project that already has files:** copy only the `ai-dlc/` folder in, so your own `AGENTS.md` or `CLAUDE.md` is not
+overwritten, then run `ai-dlc\dlc.cmd setup --all-agents` (Windows) or `sh ai-dlc/dlc setup --all-agents` (macOS/Linux).
+It only appends a short section to files you already have.
 
-`setup` adds a short pointer to your agent's instruction files (`AGENTS.md`, `CLAUDE.md`, and
-`.cursorrules`, `.windsurfrules`, `GEMINI.md`, `.github/copilot-instructions.md` if they exist). It only
-appends, never rewrites your content, and is safe to run again. It also creates `.dlc/`.
+You need Python 3.9+ installed for the helper, whatever language you build in.
 
-## 2. Start your agent and paste one prompt from `PROMPTS.md`
+## 2. Write your problem in `PROBLEM.md`, then say "build this"
 
-| Situation | Prompt |
-|---|---|
-| Starting a new project | **A** |
-| Project already exists | **B** (the agent inspects it and gives you a dossier) |
-| Already building, no AI-DLC yet | **C** |
-| Wrapping up | **D** |
-| Running late | **E** |
+Open `PROBLEM.md` in your project folder and write or paste your problem statement. Any problem you like: who it is for,
+what goes wrong today, what the app must do, and its rules. Save it, open the folder in your coding agent and say **build this**.
 
-## 3. What you do
+No special prompt. The agent studies the problem statement, builds and tests the app, tries to break it, and finishes by
+writing **`EVALUATION.md`** in your project folder. If it ignores the process, paste prompt **A** from `PROMPTS.md`.
+That file also has prompts for an app that is already built (**C**), and for running late (**E**).
 
-- **Write the brief yourself** (`.dlc/brief.md`: user, problem, core workflow, how you'll measure it,
-  limits, what you won't build). Your agent will ask. A vague brief gives a vague product.
-- **Answer the understanding questions yourself.** Your agent never answers for you. Telling it "answer
-  yourself" does not work: it will stop and ask again. One rough sentence in any language is enough.
-- **Let the agent run tests through the helper** so results are real, not typed.
-- Read `.dlc/REPORT.md` before you demo or submit.
+**`ai-dlc` is not the project. It is the rulebook your agent follows. The project is the app in your problem statement.**
 
-## 4. What you get
+## 3. What you hand in
 
-`.dlc/REPORT.md` (what happened and what is verified), `.dlc/bundle.json` (one compact file for any
-evaluating model, made with `dlc bundle`) and, after an inspection, `.dlc/DOSSIER.md`.
+The whole project folder, including the app, `EVALUATION.md` and the hidden `.dlc/` folder. Leave out `.venv` and
+`node_modules`. Open the app and use it yourself first.
+
+`EVALUATION.md` is one file for an evaluating model: the problem statement, the status of every requirement with the
+real code and test runs behind it, known weaknesses, and what nobody checked. The helper refuses "works" without a
+passing test of the current code. Do not edit it by hand; ask the agent to fix the app and regenerate it.
 
 ## Good to know
 

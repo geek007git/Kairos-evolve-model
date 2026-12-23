@@ -50,6 +50,19 @@ Produced by `python ai-dlc/tools/dlc.py bundle`. Size-capped (~48 KB, latest 300
 `understanding`, `note`), `by` (`agent`, `human`, `tool`), `source`, `text`, and for tool runs `result`,
 `exit_code`, `duration_s`, `timed_out`, `output_tail` (last ≤5 lines), `output_sha256`, and optional `refs` (files or ids the event points to).
 
+## 2b. The other input: `EVALUATION.md` (one file, preferred for judging a project)
+
+Written by the coding agent, checked and assembled by the helper. Sections marked **[TOOL]** are T3: real exit codes, output
+and copied code. Sections marked **[AGENT]** are T1 claims about its own work.
+
+1. Read the warnings in section 1 first. "NO APP CODE" or "NO PASSING TEST RUN" outweighs every claim below it.
+2. Compare the problem statement (section 2) with the list in section 3 and name any requirement or rule that is not listed.
+3. For each `works`, read the copied code and the test command. If they do not show the requirement, say "claimed, not shown".
+4. `not_verified` is unknown, not failed. Admitted weaknesses show honesty; judge their effect, not their number.
+5. The file is self-produced and unwitnessed. Prototype and presentation quality still need a witnessed demo.
+6. With the project folder at hand, run your own copy of the helper: `dlc.py --dir <project> evaluation --verify`. It reads files
+   only and executes nothing from the project. A match shows consistency, not truth.
+
 ## 2a. Provenance rules (apply before weighing anything)
 
 - **`origin`.** `team`: the records come from the project's own people and tools. `inspector`: someone's

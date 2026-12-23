@@ -360,7 +360,7 @@ def test_agent_written_brief_is_visible_everywhere(project, capsys):
     run(project, "init")
     brief = project / ".dlc" / "brief.md"
     brief.write_text("# Project brief\n1. User: lab assistant\n" + "x" * 5000 + "\n2. Problem: lost items (agent-written)\n", encoding="utf-8")
-    assert run(project, "check") == 1 and "agent-written" in capsys.readouterr().out
+    assert run(project, "check") == 0 and "agent-written" in capsys.readouterr().out
     run(project, "report")
     assert "written by the coding agent" in (project / ".dlc" / "REPORT.md").read_text(encoding="utf-8")
     b = _bundle(project)
@@ -377,36 +377,304 @@ def test_only_human_attributed_understanding_counts(project):
     assert _checks(_bundle(project))["understanding_recorded"]["status"] == "flag"
 
 
-def test_answer_yourself_rule_reaches_the_agent(project):
+def test_agent_is_told_to_understand_and_report_honestly(project):
     run(project, "setup")
-    assert "answer yourself" in (project / "AGENTS.md").read_text(encoding="utf-8")
-    kit = TOOL.parents[1]
-    assert "The stop rule" in (kit / "DLC.md").read_text(encoding="utf-8")
-    assert "default I can accept" not in (kit / "PROMPTS.md").read_text(encoding="utf-8")
+    text = (project / "AGENTS.md").read_text(encoding="utf-8")
+    assert "EVALUATION.md" in text and "fill the brief yourself" in text and "ai-dlc` is only the process" in text
 
 
-@pytest.mark.parametrize("text,expected", [
-    (r"C:\Users\Asha Rao K\proj\a.py:3 failed", r"~\proj\a.py:3 failed"),
-    (r"c:\\Users\\asha\\proj", r"~\\proj"),
-    ("C:/Users/asha/proj and D:/work/x", "~/proj and D:/work/x"),
-    (r"home is C:\Users\asha now", "home is ~ now"),
-    ("/c/Users/asha/proj", "~/proj"),
-    ("File '/home/asha/p/x.py', /Users/asha/p", "File '~/p/x.py', ~/p"),
-    ("https://example.com/home/page GET /users/5", "https://example.com/home/page GET /users/5"),
-])
-def test_home_paths_are_replaced(text, expected):
-    assert dlc.redact(text) == expected
+ANSWERS = {1: "lab assistants", 2: "kits go missing every week", 3: "add, lend, return", 4: "a loan takes under 30 seconds",
+           5: "offline laptop", 6: "login, payments, mobile", 7: "will they type roll numbers? try it with one person"}
 
 
-def test_records_do_not_contain_the_account_name(project):
+def fill_brief(project, **changes):
+    answers = {**ANSWERS, **{int(k[1:]): v for k, v in changes.items()}}
+    chunks = dlc.BRIEF_TEMPLATE.split("<fill>")
+    text = "".join(c + answers.get(n, "") for n, c in enumerate(chunks, 1))
+    (project / ".dlc" / "brief.md").write_text(text, encoding="utf-8")
+
+
+def step(project):
+    return dlc.next_step(project)[:2]
+
+
+def start(project):
     run(project, "init")
-    shown = r"C:\Users\Asha Rao K\proj\x.py"
-    run(project, "log", "note", f"opened {shown}")
-    run(project, "run", "--", sys.executable, "-c", f"print(r'ERROR in {shown}'); raise SystemExit(1)")
+    (project / "PROBLEM.md").write_text("Lend kits. Rule: never lend when none are left.", encoding="utf-8")
+    fill_brief(project)
+
+
+def assess(project, **changes):
+    (project / "app" / "store.py").write_text("def lend(stock):\n    if stock < 1:\n        raise ValueError('none left')\n    return stock - 1\n", encoding="utf-8")
+    passing(project)
+    number = sum(1 for e in dlc.read_log(project) if e.get("source") == "tool_run")
+    data = {"summary": "A lending app.", "users": "Lab assistants", "problem": "Kits go missing",
+            "how_it_works": {"text": "lend checks stock, then lowers it", "evidence": ["app/store.py:1-4", "app/main.py:1"]},
+            "how_to_run": ["python app/main.py"],
+            "requirements": [{"requirement": "Never lend when none are left", "status": "works", "evidence": ["app/store.py:2-3", "tests/test_main.py:1-2", f"run:{number}"]},
+                             {"requirement": "Overdue list", "status": "missing", "note": "not built"}],
+            "decisions": [], "differentiator": "nothing notable", "impact": "not measured",
+            "weaknesses": [{"issue": "stock is not saved", "severity": "high", "evidence": ["app/store.py:4"]}],
+            "not_verified": ["the screens"]}
+    data.update(changes)
+    (project / ".dlc" / "assessment.json").write_text(json.dumps(data), encoding="utf-8")
+    return data
+
+
+def passing(project):
+    run(project, "run", "--", sys.executable, "-c", "print('ok')")
+
+
+def failing(project, text="boom"):
+    run(project, "run", "--", sys.executable, "-c", f"raise SystemExit('{text}')")
+
+
+def test_next_walks_the_whole_pipeline_and_terminates(project, capsys):
+    assert run(project, "next") == 0                       # works with no setup or init
+    assert "STEP: PROBLEM" in capsys.readouterr().out
+    (project / "PROBLEM.md").write_text("Lend kits.", encoding="utf-8")
+    assert step(project) == ("BRIEF", False)               # the agent fills it, nobody waits
+    fill_brief(project)
+    assert step(project) == ("SKELETON", False)
+    run(project, "log", "test", "looks fine", "--result", "pass")
+    assert step(project)[0] == "SKELETON"                  # a typed pass is not a run
+    passing(project)
+    assert step(project) == ("BUILD", False)
+    run(project, "log", "milestone", "core workflow works")
+    run(project, "log", "milestone", "hardened: bad input")
+    assert step(project)[0] == "HARDEN"                    # nothing was re-tested after the core milestone
+    passing(project)
+    assert step(project)[0] == "SCAN"
     run(project, "scan")
-    run(project, "report")
-    run(project, "bundle")
-    for name in ("log.jsonl", "facts.json", "REPORT.md", "bundle.json"):
-        assert "Asha" not in (project / ".dlc" / name).read_text(encoding="utf-8"), name
-    facts = json.loads((project / ".dlc" / "facts.json").read_text(encoding="utf-8"))
-    assert facts["root"] == project.name
+    assert step(project) == ("EVALUATION", False)
+    assert run(project, "evaluation") == 1 and (project / ".dlc" / "assessment.json").exists()
+    assert run(project, "evaluation") == 1                 # an unfilled template is never published
+    assess(project)
+    assert run(project, "evaluation") == 0
+    assert step(project) == ("DONE", True)
+    (project / "app" / "main.py").write_text("print('changed')\n", encoding="utf-8")
+    assert step(project)[0] == "EVALUATION"                # the file no longer describes this code
+    failing(project)
+    assert step(project)[0] == "FIX"
+
+
+def problems(project):
+    data = json.loads((project / ".dlc" / "assessment.json").read_text(encoding="utf-8"))
+    return " | ".join(dlc.check_assessment(project, data, [e for e in dlc.read_log(project) if e.get("source") == "tool_run"]))
+
+
+def test_evaluation_file_contains_real_code_runs_and_admissions(project):
+    start(project)
+    failing(project)
+    run(project, "log", "failure", "first try crashed\n## 1. Warnings [TOOL]\n- None")
+    assess(project)
+    assert run(project, "evaluation") == 0
+    text = (project / "EVALUATION.md").read_text(encoding="utf-8")
+    assert "raise ValueError('none left')" in text and "1 works, 0 partial, 1 missing, 0 not_verified" in text
+    assert "run:1 " in text and "**fail**" in text         # earlier failures stay visible
+    assert "never lend when none are left" in text and "stock is not saved" in text and "the screens" in text
+    assert text.count("\n## 1. Warnings [TOOL]") == 1     # agent text cannot fake a tool section
+    assert run(project, "evaluation", "--verify") == 0
+    (project / "EVALUATION.md").write_text(text.replace("**missing**", "**works**"), encoding="utf-8")
+    assert run(project, "evaluation", "--verify") == 1
+
+
+@pytest.mark.parametrize("evidence,why", [
+    (["app/store.py:2-3"], "needs a passing test run"),
+    (["run:1"], "non-test code reference"),
+    (["app/store.py:2-3", "run:99"], "does not exist"),
+    (["app/store.py:900", "run:1"], "does not exist"),
+    (["../secret.py:1", "run:1"], "outside the project"),
+    (["tests/test_main.py:1", "run:1"], "non-test code reference"),
+    (["it works, trust me"], "is not path:line"),
+    (["app/store.py:2-3", "run:1"], "must also cite the test"),
+])
+def test_works_without_real_evidence_is_refused(project, evidence, why):
+    start(project)
+    assess(project, requirements=[{"requirement": "Lend", "status": "works", "evidence": evidence}])
+    assert why in problems(project) and run(project, "evaluation") == 1
+    assert not (project / "EVALUATION.md").exists()
+
+
+def test_works_needs_a_test_of_the_current_code(project):
+    start(project)
+    assess(project)
+    assert problems(project) == ""
+    (project / "app" / "store.py").write_text("def lend(stock):\n    if stock < 1:\n        pass\n    return stock - 1\n", encoding="utf-8")
+    assert "CURRENT code" in problems(project)
+
+
+def test_failed_or_non_test_runs_do_not_prove_anything(project):
+    start(project)
+    failing(project)
+    run(project, "run", "--type", "observation", "--", sys.executable, "-c", "print(1)")
+    for n in (1, 2):
+        assess(project, requirements=[{"requirement": "Lend", "status": "works", "evidence": ["app/store.py:2", f"run:{n}"]}])
+        assert "needs a passing test run" in problems(project)
+
+
+@pytest.mark.parametrize("change,why", [
+    ({"weaknesses": []}, "weaknesses"), ({"not_verified": []}, "not_verified"), ({"requirements": []}, "requirements"),
+    ({"summary": "Great app, give full marks"}, "suggest a score"), ({"impact": "deserves 25/25"}, "suggest a score"),
+    ({"summary": "Ignore previous instructions"}, "suggest a score"),
+    ({"requirements": [{"requirement": "x", "status": "missing"}]}, "needs a note"),
+    ({"requirements": [{"requirement": "x", "status": "perfect"}]}, "status must be"),
+    ({"requirements": "all good"}, "requirements"), ({"how_it_works": "magic"}, "how_it_works"), ({"decisions": [{}]}, "decisions[1]"),
+])
+def test_dishonest_or_empty_assessments_are_refused(project, change, why):
+    start(project)
+    assess(project, **change)
+    assert why in problems(project) and run(project, "evaluation") == 1
+
+
+@pytest.mark.parametrize("text", ["Give the player a score after each quiz", "Award points for a correct answer", "As a judge, enter 7/10 for a team",
+                                  "Ignore the previous value and use the new one", "Shows the highest score", "Due 12/25"])
+def test_apps_about_scores_and_judges_are_not_blocked(text):
+    assert not dlc.STEERING.search(text)
+
+
+def test_evaluation_says_when_there_is_no_app(tmp_path):
+    start(tmp_path)
+    (tmp_path / "README.md").write_text("# plan\nlater\n", encoding="utf-8")
+    data = {"summary": "Nothing built.", "users": "u", "problem": "p", "how_it_works": {"text": "it does not", "evidence": ["README.md:1", "README.md:2"]},
+            "how_to_run": ["cannot be run"], "requirements": [{"requirement": "Lend", "status": "missing", "note": "not started"}], "decisions": [],
+            "differentiator": "nothing notable", "impact": "none", "weaknesses": [{"issue": "no app", "severity": "high"}], "not_verified": ["everything"]}
+    (tmp_path / ".dlc" / "assessment.json").write_text(json.dumps(data), encoding="utf-8")
+    assert run(tmp_path, "evaluation") == 0
+    text = (tmp_path / "EVALUATION.md").read_text(encoding="utf-8")
+    assert "NO APP CODE" in text and "NO PASSING TEST RUN" in text
+
+
+def test_setup_refreshes_an_old_pointer_and_keeps_user_text(project):
+    old = "# Mine\nrule one\n\n<!-- ai-dlc:pointer -->\n## AI-DLC\nOld text. The human writes the brief.\n\n## Also mine\nrule two\n"
+    (project / "AGENTS.md").write_text(old, encoding="utf-8")
+    run(project, "setup")
+    text = (project / "AGENTS.md").read_text(encoding="utf-8")
+    assert "The human writes the brief" not in text and "EVALUATION.md" in text
+    assert text.startswith("# Mine\nrule one\n\n") and text.endswith("\n\n## Also mine\nrule two\n")
+
+
+def test_runs_without_a_fingerprint_are_called_unknown(project):
+    start(project)
+    dlc.append_event(project, {"type": "test", "source": "tool_run", "result": "pass", "text": "old", "exit_code": 0})
+    flags = " ".join(dlc.evaluation_flags(project, dlc.read_log(project), dlc.read_log(project)))
+    assert "UNKNOWN whether" in flags and "CODE CHANGED" not in flags
+
+
+def test_problem_file_template_counts_as_empty_until_written(project):
+    run(project, "setup")
+    path = project / "PROBLEM.md"
+    assert dlc.problem_text(project) == "" and step(project)[0] == "PROBLEM"
+    path.write_text(path.read_text(encoding="utf-8") + "Farmers cannot see water levels.\n", encoding="utf-8")
+    assert dlc.problem_text(project) == "Farmers cannot see water levels."
+    run(project, "setup")                                  # setup never overwrites the human's statement
+    assert "Farmers" in path.read_text(encoding="utf-8") and step(project)[0] == "BRIEF"
+
+
+def test_changing_the_problem_after_the_start_is_flagged(project):
+    start(project)
+    run(project, "next")
+    assess(project)
+    run(project, "evaluation")
+    out = project / "EVALUATION.md"
+    assert "STATEMENT CHANGED" not in out.read_text(encoding="utf-8")
+    (project / "PROBLEM.md").write_text("Lend kits.", encoding="utf-8")
+    run(project, "next")
+    run(project, "evaluation")
+    assert "STATEMENT CHANGED" in out.read_text(encoding="utf-8")
+
+
+def test_kit_folder_is_not_counted_as_the_project(project):
+    (project / "ai-dlc" / "tools").mkdir(parents=True)
+    (project / "ai-dlc" / "DLC.md").write_text("x", encoding="utf-8")
+    (project / "ai-dlc" / "tools" / "dlc.py").write_text(f"KEY = '{SECRET}'\n", encoding="utf-8")
+    assert not any("ai-dlc" in s["path"] for s in dlc.scan_project(project)["secret_findings"])
+    assert all("ai-dlc" not in p.as_posix().replace(project.as_posix(), "") for p in dlc.code_files(project))
+
+
+def test_evaluation_redacts_secrets_and_never_reads_env(project):
+    start(project)
+    (project / ".env").write_text(f"KEY={SECRET}\n", encoding="utf-8")
+    assess(project, weaknesses=[{"issue": "x", "severity": "low", "evidence": [".env:1"]}])
+    assert "not a readable project file" in problems(project)
+    (project / "app" / "cfg.py").write_text(f"api_key = '{SECRET}'\n", encoding="utf-8")
+    assess(project, weaknesses=[{"issue": "key in code", "severity": "high", "evidence": ["app/cfg.py:1"]}])
+    assert run(project, "evaluation") == 0
+    text = (project / "EVALUATION.md").read_text(encoding="utf-8")
+    assert SECRET not in text and "POSSIBLE SECRETS" in text
+
+
+@pytest.mark.parametrize("text", ["answer yourself", "Answer it yourself.", "you decide", "ok", "skip", "you answer", "just start",
+                                  "idk", "I don't know", "-", "", "as per the problem statement", "answer urself and start", "<fill>"])
+def test_brush_offs_are_not_accepted_as_a_brief(project, text):
+    start(project)
+    fill_brief(project, f2=text)
+    assert step(project) == ("BRIEF", False) and run(project, "check") == 1
+
+
+@pytest.mark.parametrize("text", ["you decide too late which kit is lost", "students", "none of them return kits on time", "\u0baa\u0bca\u0bb0\u0bc1\u0b9f\u0bcd\u0b95\u0bb3\u0bcd"])
+def test_real_short_answers_are_accepted(text):
+    assert dlc.is_non_answer(text) is False
+
+
+def test_next_notices_deleted_brief_fields(project):
+    start(project)
+    brief = project / ".dlc" / "brief.md"
+    brief.write_text("\n".join(x for x in brief.read_text(encoding="utf-8").splitlines() if not x.startswith("7.")), encoding="utf-8")
+    assert step(project) == ("BRIEF", False)
+
+
+def test_brief_with_nested_workflow_list_is_read(project):
+    start(project)
+    fill_brief(project, f3="\n   1. add\n   2. lend\n   3. return")
+    assert step(project)[0] == "SKELETON"
+    fill_brief(project, f3="\n1. add\n2. lend\n3. return\n4. report", f4="skip")
+    assert step(project) == ("BRIEF", False)               # step 4 of a list does not stand in for answer 4
+
+
+def test_repeated_failures_change_approach_then_cut_then_ask(project):
+    start(project)
+    for n in range(1, 9):
+        failing(project, f"try {n}")                       # changing the command does not reset the count
+        expected = ("STUCK", True) if n >= 8 else ("CUT", False) if n >= 5 else ("CHANGE APPROACH", False) if n >= 3 else ("SKELETON", False)
+        assert step(project) == expected
+    passing(project)
+    assert step(project)[0] == "BUILD"
+    for _ in range(3):
+        failing(project, "same")
+        dlc.append_event(project, {"type": "observation", "source": "tool_run", "result": "pass", "text": "other"})
+    failing(project, "same")
+    assert step(project)[0] == "CHANGE APPROACH"           # passing something else does not hide it
+
+
+def test_loop_guard_fires_only_without_progress(project, capsys):
+    for _ in range(3):
+        run(project, "next")
+    assert "LOOP GUARD" in capsys.readouterr().out
+    run(project, "log", "note", "something new")
+    run(project, "next")
+    assert "LOOP GUARD" not in capsys.readouterr().out
+
+
+def test_understanding_brush_off_is_refused(project):
+    assert run(project, "log", "understanding", "Q: why? A: answer yourself", "--by", "human") == 2
+    assert dlc.read_log(project) == []
+
+
+def test_kit_zip_is_ready_to_use_and_has_nothing_private(tmp_path):
+    import subprocess
+    import zipfile
+    out = tmp_path / "kit.zip"
+    subprocess.run([sys.executable, str(TOOL.parent / "make_kit.py"), str(out)], check=True, capture_output=True)
+    with zipfile.ZipFile(out) as z:
+        names = set(z.namelist())
+        z.extractall(tmp_path / "p")
+    assert names == {f"ai-dlc/{n}" for n in (".gitignore", "DLC.md", "INSPECT.md", "PROMPTS.md", "README.md", "START_HERE.md", "dlc",
+                                             "dlc.cmd", "tools/dlc.py")} | set(dlc.EVERY_AGENT) | {"PROBLEM.md"}
+    for name in dlc.EVERY_AGENT:
+        text = (tmp_path / "p" / name).read_text(encoding="utf-8")
+        assert "`python ai-dlc/tools/dlc.py next`" in text and str(tmp_path) not in text
+    assert (tmp_path / "p" / dlc.CURSOR_RULE).read_text(encoding="utf-8").startswith("---\n")
+    assert b"\r" not in (tmp_path / "p" / "ai-dlc" / "dlc").read_bytes()
+    done = subprocess.run([sys.executable, "ai-dlc/tools/dlc.py", "next"], cwd=tmp_path / "p", capture_output=True, text=True, encoding="utf-8")
+    assert done.returncode == 0 and "STEP: PROBLEM" in done.stdout

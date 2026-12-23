@@ -2,6 +2,8 @@
 
 Format: date — decision — why — approved by.
 
+- 2026-12-23 — `ai-dlc` no longer requires human brief or understanding answers; the coding agent writes them and a tool-checked `EVALUATION.md` that the owner's model evaluates. The KAIROS evaluator's own rules (observed evidence, human approval) are unchanged. — User request.
+
 - 2026-12-23 — `ai-dlc` recommends committing `.dlc/` (it is the record; secrets redacted, `.env` never read). Distributed as a copy-in folder; `setup` only appends pointers to agent files. — Assistant default; owner to confirm.
 - 2026-12-23 — ADR-0001 PROPOSED (not decided): evaluator may read `.dlc/` via an evaluator-side read-only adapter, imports only as `claimed`; `ai-dlc` stays standalone. See `docs/adr/0001-evaluator-reads-ai-dlc-records.md`. — Awaiting owner and organizer decision.
 - 2026-12-23 — Named the standalone lifecycle `ai-dlc`; deleted `participant_kit/` and its tests (superseded). — User request.

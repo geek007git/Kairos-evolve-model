@@ -9,6 +9,10 @@ a real developer's discipline, and a record that says honestly what was verified
 
 ## Use it
 
+**Easiest:** unzip the ready-made kit into an empty folder, write your problem statement in `PROBLEM.md`, open the
+folder in your agent and say "build this".
+The agent runs `dlc next`, which gives it one step at a time. By hand:
+
 1. Copy this folder into your project root as `ai-dlc/` and run `ai-dlc\dlc.cmd setup` (Windows) or `./ai-dlc/dlc setup`
    (macOS/Linux). It points your agent's instruction files at this folder. **Read `START_HERE.md` first.**
 2. Paste a prompt from `PROMPTS.md`: **A** new project, **B** existing project (the agent inspects it and
@@ -31,7 +35,7 @@ dependencies, no network. Works for any project language and any coding agent.
 | `START_HERE.md` | Two-minute team guide: install, prompts, what you do |
 | `PROMPTS.md` | Copy-paste prompts |
 | `EVALUATOR_KB.md` | Knowledge-base file for a model that analyses a project's records: trust levels, checks, procedure, report format |
-| `tools/dlc.py` | `setup`, `init`, `log`, `run`, `scan`, `report`, `check`, `bundle`. Standard library only |
+| `tools/dlc.py` | `next`, `evaluation`, `setup`, `init`, `log`, `run`, `scan`, `report`, `check`, `bundle`. Standard library only |
 | `dlc`, `dlc.cmd` | Launchers that find Python for you (macOS/Linux, Windows) |
 | `tests/` | Tests for the helper |
 
@@ -39,12 +43,14 @@ dependencies, no network. Works for any project language and any coding agent.
 
 ```
 python ai-dlc/tools/dlc.py setup                                  # points your agent files here (append-only), then init
+python ai-dlc/tools/dlc.py next                                   # the one step to do now; says when to wait for you
 python ai-dlc/tools/dlc.py init                                   # creates .dlc/ and the brief
 python ai-dlc/tools/dlc.py log decision "SQLite over Postgres: offline demo"
 python ai-dlc/tools/dlc.py run -- pytest -q                       # runs YOUR command, records the real result
 python ai-dlc/tools/dlc.py scan                                   # read-only inventory, finds secrets (never prints them)
 python ai-dlc/tools/dlc.py report                                 # writes .dlc/REPORT.md
 python ai-dlc/tools/dlc.py check                                  # validates the log and brief
+python ai-dlc/tools/dlc.py evaluation                             # checks the agent's claims, writes EVALUATION.md for an evaluating model
 python ai-dlc/tools/dlc.py bundle                                 # one compact .dlc/bundle.json for an analysing model
 ```
 
